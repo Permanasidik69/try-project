@@ -7,7 +7,6 @@
         <header class="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h1 class="text-3xl font-semibold">Inventory Management</h1>
-                <p class="mt-1 text-sm text-slate-600">Kelola produk secara rapi dengan tabel dan form modal.</p>
             </div>
             <div class="flex items-center gap-3">
                 <a href="{{ route('pos.index') }}" class="inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">Kembali ke POS</a>
@@ -23,7 +22,6 @@
             <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-xl font-semibold">Daftar Produk</h2>
-                    <p class="mt-1 text-sm text-slate-500">Lihat semua produk Visval beserta stok dan harga.</p>
                 </div>
                 <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">{{ $products->count() }} produk</span>
             </div>
@@ -207,7 +205,7 @@
         </div>
     </div>
 
-    <div id="reserveModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 px-4 py-12">
+    <div id="reserveModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 px-4 py-12">
         <div class="modal-panel w-full max-w-2xl transform rounded-3xl bg-white p-6 shadow-2xl transition duration-300 ease-out opacity-0 scale-95">
             <div class="mb-6 flex items-center justify-between">
                 <div>
@@ -217,15 +215,36 @@
                 <button id="closeReserveModal" type="button" class="text-slate-500 transition hover:text-slate-900">Tutup</button>
             </div>
             <div class="space-y-4">
-                <div class="rounded-2xl bg-slate-50 p-4">
-                    <div class="text-sm text-slate-500">Produk</div>
-                    <div id="reserveProductName" class="mt-1 text-lg font-semibold text-slate-900"></div>
+                <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-50 p-4">
+                    <div>
+                        <div class="text-sm text-slate-500">Produk</div>
+                        <div id="reserveProductName" class="mt-1 text-lg font-semibold text-slate-900"></div>
+                    </div>
+                    <div class="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm">Reserve: <span id="reserveTotal">0</span></div>
                 </div>
-                <div class="rounded-2xl bg-slate-50 p-4">
-                    <div class="text-sm text-slate-500">Total Reserve</div>
-                    <div id="reserveTotal" class="mt-1 text-lg font-semibold text-slate-900"></div>
+                <div class="flex flex-col gap-3">
+                    <div class="grid gap-3 md:grid-cols-[1fr_auto]">
+                        <input id="reserveSearchInput" type="text" placeholder="Cari Order ID, Outbound, Store..." class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none" />
+                        <button id="reserveClearSearch" type="button" class="inline-flex items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">Reset</button>
+                    </div>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50">
+                        <div class="grid min-w-[720px] grid-cols-[2fr_2fr_1.5fr_1fr_1.5fr] gap-4 border-b border-slate-200 px-4 py-3 text-xs uppercase tracking-[0.16em] text-slate-500">
+                            <div>Order ID</div>
+                            <div>Outbound List</div>
+                            <div>Store Name</div>
+                            <div>Lock Stock</div>
+                            <div>Locked Time</div>
+                        </div>
+                        <div id="reserveOrdersList" class="divide-y divide-slate-200"></div>
+                    </div>
                 </div>
-                <div id="reserveOrdersList" class="space-y-3"></div>
+                <div id="reservePagination" class="hidden items-center justify-between gap-3 pt-4 text-sm text-slate-600">
+                    <div id="reservePageInfo" class="font-medium"></div>
+                    <div class="flex items-center gap-2">
+                        <button id="reservePrevPage" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Sebelumnya</button>
+                        <button id="reserveNextPage" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Berikutnya</button>
+                    </div>
+                </div>
                 <div class="flex justify-end">
                     <button id="closeReserveModalBottom" type="button" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Tutup</button>
                 </div>
@@ -307,33 +326,94 @@
         const reserveProductName = document.getElementById('reserveProductName');
         const reserveTotal = document.getElementById('reserveTotal');
         const reserveOrdersList = document.getElementById('reserveOrdersList');
+        const reservePagination = document.getElementById('reservePagination');
+        const reservePageInfo = document.getElementById('reservePageInfo');
+        const reservePrevPage = document.getElementById('reservePrevPage');
+        const reserveNextPage = document.getElementById('reserveNextPage');
+        const reserveSearchInput = document.getElementById('reserveSearchInput');
+        const reserveClearSearch = document.getElementById('reserveClearSearch');
         const closeReserveModal = document.getElementById('closeReserveModal');
         const closeReserveModalBottom = document.getElementById('closeReserveModalBottom');
 
-        const renderReserveModal = (productId, productName) => {
-            const details = reserveData[productId] ?? null;
-            reserveProductName.textContent = productName;
-            reserveTotal.textContent = details ? details.total : 0;
-            reserveOrdersList.innerHTML = '';
+        const reserveItemsPerPage = 5;
+        let reserveCurrentPage = 1;
+        let reserveCurrentDetails = null;
+        let reserveFilteredOrders = [];
 
-            if (!details || details.orders.length === 0) {
+        const normalizeSearch = (value) => String(value || '').trim().toLowerCase();
+
+        const renderReserveOrders = () => {
+            if (!reserveCurrentDetails || reserveFilteredOrders.length === 0) {
                 reserveOrdersList.innerHTML = '<div class="rounded-2xl bg-slate-50 p-4 text-slate-600">Tidak ada reserve untuk produk ini.</div>';
+                reservePagination.classList.add('hidden');
                 return;
             }
 
-            details.orders.forEach(item => {
+            const totalPages = Math.max(1, Math.ceil(reserveFilteredOrders.length / reserveItemsPerPage));
+            reserveCurrentPage = Math.min(Math.max(1, reserveCurrentPage), totalPages);
+
+            const startIndex = (reserveCurrentPage - 1) * reserveItemsPerPage;
+            const pageOrders = reserveFilteredOrders.slice(startIndex, startIndex + reserveItemsPerPage);
+
+            reserveOrdersList.innerHTML = '';
+            pageOrders.forEach(item => {
                 const row = document.createElement('div');
-                row.className = 'rounded-2xl border border-slate-200 bg-slate-50 p-4';
+                row.className = 'grid min-w-[720px] grid-cols-[2fr_2fr_1.5fr_1fr_1.5fr] gap-4 px-4 py-4 text-sm text-slate-700';
                 row.innerHTML = `
-                    <div class="text-sm font-semibold text-slate-900">Invoice: ${item.order_number}</div>
-                    <div class="mt-2 text-sm text-slate-600">Outbound List: ${item.outbound_list}</div>
-                    <div class="mt-2 text-sm text-slate-600">Store Name: ${item.store_name}</div>
-                    <div class="mt-2 text-sm text-slate-600">Reserve Stock: ${item.quantity}</div>
-                    <div class="mt-2 text-sm text-slate-600">Reserve Time: ${item.reserve_time}</div>
+                    <div class="font-medium text-slate-900">${item.order_number}</div>
+                    <div>${item.outbound_list}</div>
+                    <div>${item.store_name}</div>
+                    <div class="font-semibold text-slate-900">${item.quantity}</div>
+                    <div>${item.reserve_time}</div>
                 `;
                 reserveOrdersList.appendChild(row);
             });
+
+            reservePagination.classList.remove('hidden');
+            reservePageInfo.textContent = `Halaman ${reserveCurrentPage} dari ${totalPages} • Menampilkan ${pageOrders.length} dari ${reserveFilteredOrders.length}`;
+            reservePrevPage.disabled = reserveCurrentPage <= 1;
+            reserveNextPage.disabled = reserveCurrentPage >= totalPages;
         };
+
+        const filterReserveOrders = () => {
+            const query = normalizeSearch(reserveSearchInput.value);
+            if (!query) {
+                reserveFilteredOrders = reserveCurrentDetails.orders.slice();
+            } else {
+                reserveFilteredOrders = reserveCurrentDetails.orders.filter(item => {
+                    const searchString = [item.order_number, item.outbound_list, item.store_name, item.reserve_time, item.quantity].join(' ').toLowerCase();
+                    return searchString.includes(query);
+                });
+            }
+            reserveCurrentPage = 1;
+            renderReserveOrders();
+        };
+
+        const renderReserveModal = (productId, productName) => {
+            reserveCurrentDetails = reserveData[productId] ?? { total: 0, orders: [] };
+            reserveFilteredOrders = reserveCurrentDetails.orders.slice();
+            reserveCurrentPage = 1;
+            reserveProductName.textContent = productName;
+            reserveTotal.textContent = reserveCurrentDetails.total;
+            reserveSearchInput.value = '';
+            renderReserveOrders();
+        };
+
+        reservePrevPage?.addEventListener('click', () => {
+            reserveCurrentPage -= 1;
+            renderReserveOrders();
+        });
+
+        reserveNextPage?.addEventListener('click', () => {
+            reserveCurrentPage += 1;
+            renderReserveOrders();
+        });
+
+        reserveSearchInput?.addEventListener('input', filterReserveOrders);
+        reserveClearSearch?.addEventListener('click', () => {
+            reserveSearchInput.value = '';
+            filterReserveOrders();
+        });
 
         document.querySelectorAll('.reserve-button').forEach(button => {
             button.addEventListener('click', () => {
